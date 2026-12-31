@@ -34,7 +34,13 @@ p{margin:0 0 10px;color:var(--soft)}a{color:inherit}[hidden]{display:none!import
 .act.main{background:#c9480a;border-color:#c9480a;color:#fff}
 #end{background:#22304a;color:#fff;border-radius:14px;padding:18px}#end p{color:#e6e9ef}
 #end h2{font:700 clamp(26px,6vw,38px)/1.1 Georgia,serif;margin:0 0 8px;outline:0}
-#list{list-style:none;margin:14px 0;padding:0}#list li{padding:10px 0;border-top:1px solid #ffffff40}#list b{display:block}
+#split{display:flex;gap:6px;margin:16px 0 14px}
+#split div{flex:1 1 0;min-width:104px;padding:14px 14px 12px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;line-height:1.2}
+#split b{display:block;font-weight:800;font-size:clamp(64px,19vw,100px);line-height:.9;letter-spacing:-.03em;margin-bottom:10px}
+.with{background:#0b7a7c}.against{background:#c9480a}
+#list{list-style:none;margin:0 0 14px;padding:0;font-size:14px;line-height:1.3}
+#list li{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;padding:5px 0}
+#list i{font-style:normal;font-weight:800;font-size:12px;text-align:center;padding:3px 0;border-radius:5px;color:#fff}
 #pic{display:block;width:min(100%,340px);border-radius:10px;margin-top:14px}
 #join{margin-top:16px;padding-top:14px;border-top:1px solid #ffffff40}
 </style></head><body><main>
@@ -43,7 +49,7 @@ p{margin:0 0 10px;color:var(--soft)}a{color:inherit}[hidden]{display:none!import
 <div id="ways"><b class="y">← Swipe left<span>It'll happen</span></b><b class="n">Swipe right →<span>No chance</span></b></div>
 <div id="deck" aria-live="polite"></div><p id="quip" aria-live="polite"></p>
 <div id="dock"><button class="act" id="yes">It'll happen</button><button class="act" id="undo">Undo</button><button class="act" id="no">No chance</button></div></section>
-<section id="end" hidden><h2 id="title" tabindex="-1"></h2><p id="say"></p><ul id="list"></ul>
+<section id="end" hidden><h2 id="title" tabindex="-1"></h2><p id="say"></p><div id="split"></div><ul id="list"></ul>
 <div class="bar"><button class="act main" id="share">Share my calls</button><button class="act" id="copy">Copy my link</button><button class="act" id="edit">Change my calls</button></div>
 <div id="panel" hidden><img id="pic" alt="Picture of your ten calls"><div class="bar"><button class="act main" id="send">Send it</button><a class="act" id="savepic" download="beat-ed.png">Save picture</a></div></div>
 <div id="join"><p>Subscribe and I'll tell you when the results are in.</p><a class="act" href="https://aisurvivorsclub.substack.com/subscribe?utm_source=beat-ed" target="_blank" rel="noopener">Subscribe free</a></div></section>
@@ -100,23 +106,29 @@ function words(){
     return[head,'You got '+s.you+' right and Ed got '+s.ed+', with '+s.done+' of 10 settled.']}
   return[d?'You\u2019re taking Ed on: '+d+' of 10 won\u2019t happen':'You\u2019re with Ed on all ten',
     !d?'You can\u2019t beat Ed by agreeing with Ed. The best you can do is draw.':d<4?'Ed\u2019s mostly right, you reckon. You only need one of these to win.':d<7?'A proper fight. December could go either way.':d<10?'You think Ed\u2019s been at the Christmas sherry.':'Not one? Either you\u2019re a genius or Ed is about to be unbearable.']}
+// The two big numbers: who you side with now, or the score once results are in.
+function blocks(){const s=score(mine,RESULTS),y=mine.filter(c=>c).length;
+  return s.done?[[s.you,'You','with'],[s.ed,'Ed','against']]:[[y,'with Ed','with'],[CALLS.length-y,'against Ed','against']].filter(b=>b[0])}
 function show(){
   $('game').hidden=!!mine;$('end').hidden=!mine;$('panel').hidden=true;if(!mine)return;
   const[a,b]=words();$('title').textContent=a;$('say').textContent=b+(RESULTS.includes(null)?' Keep your link: it holds your calls for December.':'');
-  $('list').replaceChildren(...CALLS.map(([t],i)=>{const l=el('li'),r=RESULTS[i];l.append(el('b',t),'You said: '+(mine[i]?YES:NO)+(r==null?'':'. '+(r?'It happened':'It didn\u2019t happen')+(mine[i]===r?' \u2713':' \u2717')));return l}))}
+  $('split').replaceChildren(...blocks().map(([n,t,c])=>{const d=el('div','',c);d.style.flexGrow=n||.01;d.append(el('b',''+n),t);return d}));
+  $('list').replaceChildren(...CALLS.map(([t],i)=>{const l=el('li'),r=RESULTS[i];l.append(el('i',mine[i]?'YES':'NO',mine[i]?'with':'against'),el('span',t));if(r!=null)l.append(el('b',mine[i]===r?'\u2713 Right':'\u2717 Wrong'));return l}))}
 const link=()=>PAGE+'#c-'+mine.join('');
 const text=()=>words()[0].replace('You\u2019re','I\u2019m')+'. What are your calls for AI in 2027? '+link();
 function finish(){mine=[...picks];friend=false;$('share').hidden=$('copy').hidden=false;$('edit').textContent='Change my calls';try{localStorage.setItem(KEY,mine.join(''))}catch{}history.replaceState(null,'','#c-'+mine.join(''));show();$('title').focus();scrollTo(0,0)}
 $('edit').onclick=()=>{mine=null;picks=[];history.replaceState(null,'',PAGE);show();deal();scrollTo(0,0)};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(link());$('copy').textContent='Copied'}catch{prompt('Copy your link:',link())}setTimeout(()=>$('copy').textContent='Copy my link',2000)};
-function wrap(x,t,w){const o=[];let l='';for(const k of t.split(' ')){const n=l?l+' '+k:k;if(l&&x.measureText(n).width>w){o.push(l);l=k}else l=n}return[...o,l]}
 function paint(){const c=el('canvas'),x=c.getContext('2d'),S='-apple-system,"Segoe UI",Helvetica,Arial,sans-serif';c.width=1080;c.height=1350;
   x.fillStyle='#f5f1e8';x.fillRect(0,0,1080,1350);x.fillStyle='#22304a';x.font='700 76px Georgia,serif';x.fillText('Beat Ed',50,110);
   x.font='600 24px '+S;x.textAlign='right';x.fillText('AI Survivors Club',1030,78);x.fillText('sponsored by Reinvently',1030,112);x.textAlign='left';
-  x.font='700 36px '+S;x.fillText(words()[0],50,178);
-  CALLS.forEach(([t],i)=>{const y=206+i*108;x.fillStyle='#fffaf0';x.fillRect(50,y,980,98);x.fillStyle=mine[i]?'#0b7a7c':'#c9480a';x.fillRect(790,y,240,98);
-    x.fillStyle='#fff';x.font='700 32px '+S;x.textAlign='center';x.fillText(mine[i]?YES:NO,910,y+60);x.textAlign='left';x.fillStyle='#22304a';x.font='700 28px '+S;const L=wrap(x,t,690);L.forEach((l,j)=>x.fillText(l,74,y+60-(L.length-1)*17+j*34))});
-  x.font='600 26px '+S;x.fillText('Ten AI predictions for 2027. See who wins in December.',50,1322);return c}
+  x.font='700 42px Georgia,serif';x.fillText(words()[0],50,190);
+  const C={with:'#0b7a7c',against:'#c9480a'},B=blocks(),sum=B.reduce((t,b)=>t+b[0],0)||1;let X=50;
+  const W=B.length<2?[980]:(w=>[w,970-w])(Math.min(720,Math.max(250,970*B[0][0]/sum)));
+  B.forEach(([n,t,c],i)=>{x.fillStyle=C[c];x.fillRect(X,230,W[i],330);x.fillStyle='#fff';x.font='800 230px '+S;x.fillText(n,X+22,450);x.font='700 38px '+S;x.fillText(t,X+30,525);X+=W[i]+10});
+  CALLS.forEach(([t],i)=>{const y=596+i*68,r=RESULTS[i];x.fillStyle=C[mine[i]?'with':'against'];x.fillRect(50,y,76,44);x.fillStyle='#fff';x.textAlign='center';x.font='700 24px '+S;x.fillText(mine[i]?'YES':'NO',88,y+31);
+    x.textAlign='left';x.fillStyle='#22304a';x.font='500 26px '+S;x.fillText(t+(r==null?'':mine[i]===r?' \u2713':' \u2717'),146,y+31,884)});
+  x.font='600 26px '+S;x.fillText('Ten AI predictions for 2027. See who wins in December.',50,1318);return c}
 const file=()=>new File([blob],'beat-ed.png',{type:'image/png'});
 $('share').onclick=()=>paint().toBlob(b=>{if(!b)return;blob=b;URL.revokeObjectURL(url);url=URL.createObjectURL(b);$('pic').src=url;$('savepic').href=url;$('send').hidden=!navigator.canShare?.({files:[file()]});$('panel').hidden=false;$('panel').scrollIntoView({block:'nearest'})});
 $('send').onclick=()=>navigator.share({files:[file()],text:text()}).catch(()=>{});
